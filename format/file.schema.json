@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Databeamer signed submission: the file, level simple",
+  "description": "One JWS (RFC 7515) in the general JSON serialization with two signatures over one payload.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["payload", "signatures"],
+  "properties": {
+    "payload": {
+      "description": "The payload bytes, base64url without padding.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "signatures": {
+      "description": "One signature of each kind, in either order.",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "oneOf": [{ "$ref": "#/$defs/ed25519" }, { "$ref": "#/$defs/mlDsa65" }] },
+      "allOf": [
+        { "contains": { "$ref": "#/$defs/ed25519" } },
+        { "contains": { "$ref": "#/$defs/mlDsa65" } }
+      ]
+    }
+  },
+  "$defs": {
+    "ed25519": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protected", "signature"],
+      "properties": {
+        "protected": {
+          "description": "base64url of {\"alg\":\"EdDSA\",\"typ\":\"databeamer-submission+jws\"}",
+          "const": "eyJhbGciOiJFZERTQSIsInR5cCI6ImRhdGFiZWFtZXItc3VibWlzc2lvbitqd3MifQ"
+        },
+        "signature": {
+          "description": "64 bytes, base64url without padding.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{85}[AQgw]$"
+        }
+      }
+    },
+    "mlDsa65": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protected", "signature"],
+      "properties": {
+        "protected": {
+          "description": "base64url of {\"alg\":\"ML-DSA-65\",\"typ\":\"databeamer-submission+jws\"}",
+          "const": "eyJhbGciOiJNTC1EU0EtNjUiLCJ0eXAiOiJkYXRhYmVhbWVyLXN1Ym1pc3Npb24randzIn0"
+        },
+        "signature": {
+          "description": "3309 bytes, base64url without padding.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{4412}$"
+        }
+      }
+    }
+  }
+}
