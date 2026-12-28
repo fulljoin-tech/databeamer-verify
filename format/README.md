@@ -78,9 +78,11 @@ programs can never read two different contents from one file.
   and `-0` are refused.
 - Objects and arrays are at most 32 levels deep. The outermost object is level 1.
 - No value is `null`.
-- base64url text has no padding, no other characters, and zero in its unused
-  bits.
 - The file has at most 2 MiB (2,097,152 bytes).
+
+base64url text has no padding, no other characters, and zero in its unused bits.
+The step that reads a text checks this: step 1 for `payload`, step 6 for the keys
+and the signatures, step 8 for `nonce`, and step 9 for the hash of a file.
 
 An object has only the members that this text names. The definition of the form is
 the one exception. This is not a rule for JSON: steps 1 and 2 of the check accept
@@ -215,7 +217,8 @@ because the signer did not see a time zone. The digits are ASCII digits, the dat
 exists in the Gregorian calendar from year 0001 to 9999, and the time is from
 `00:00` to `23:59`.
 
-**Files.** `fileId` is a ULID, and `name` is the name that the client showed.
+**Files.** `fileId` is a ULID in uppercase. `name` is the name that the client
+showed, and it is not empty.
 `size` is the number of bytes, from 0 to 2^53 - 1, and `sha512` is the SHA-512 hash
 in base64url, both before encryption. A file ID is in one entry only.
 
@@ -235,6 +238,9 @@ first eight bytes of the image are the PNG signature.
 | `account` | The holder of an account | `accountId` (necessary), `unlock`, `recoveryPhrase` |
 | `email` | A person with a link that was sent to a mailbox | `email` (necessary) |
 | `open` | A person with the public link | None |
+
+`accountId` is the ID of the account (UUID in lowercase). `email` is a string that
+is not empty.
 
 `unlock` is `pin` or `passkey`: the factor that the signer used to confirm.
 `recoveryPhrase` is `true` when the key of the session came from the recovery
@@ -276,11 +282,11 @@ in this order and stops at the first failure.
 | 1 | The file obeys the size limit and the JSON rules, and `payload` is base64url | Not valid |
 | 2 | The payload bytes obey the JSON rules and hold an object | Not valid |
 | 3 | `version` is `1` and `level` is `simple` | See below |
-| 4 | The file has exactly the members `payload` and `signatures`, and two signatures with exactly `protected` and `signature` | Not valid |
+| 4 | The file has exactly the members `payload` and `signatures`, and two signatures with exactly `protected` and `signature`, both strings | Not valid |
 | 5 | One `protected` text is header 1, and the other is header 2 | Not valid |
 | 6 | The signature with header 1 is valid under `keys.ed25519`, and the one with header 2 is valid under `keys.mlDsa65` | Not valid |
 | 7 | `schemaVersion` of the form is `1`, and the verifier knows each field type | See below |
-| 8 | The payload obeys each rule of "The payload" | Not valid |
+| 8 | The payload obeys each rule of "The payload" that is not a rule of step 9 | Not valid |
 | 9 | The rules for the form and the answers, below | Not valid |
 
 Step 3 has this order, and the first line that applies gives the result:
@@ -299,12 +305,17 @@ Step 7 has this order:
    valid.
 4. A `type` is a string that the verifier does not know: not supported.
 
+Step 8 checks of `answers` only that it is a list of objects, that each object has
+the members of the table in "`answers`" and no others, and that `field` is a string
+and `hidden` is a boolean.
+
 The rules of step 9:
 
 - `answers` has one entry for each field, in the correct order, and no other
   entry.
-- Each value has the type that its field asks for. Each value of a selection is the
-  `value` of an option of its field.
+- Each value has the type that its field asks for, and it obeys the rules for that
+  type in "`answers`". Each value of a selection is the `value` of an option of its
+  field.
 - `hidden` of an entry is equal to `hidden` of its field.
 - `signatureLevel` of the form is equal to `level`.
 - One signature field or more has a value. Each signature field that is
