@@ -78,7 +78,9 @@ programs can never read two different contents from one file.
   and `-0` are refused.
 - Objects and arrays are at most 32 levels deep. The outermost object is level 1.
 - No value is `null`.
-- The file has at most 2 MiB (2,097,152 bytes).
+- The file has at most 16 MiB (16,777,216 bytes). A verifier checks each file up to
+  this size. A client or a server can have a lower limit for the files that it makes
+  or accepts.
 
 base64url text has no padding, no other characters, and zero in its unused bits.
 The step that reads a text checks this: step 1 for `payload`, step 6 for the keys
@@ -260,8 +262,8 @@ file to a submission. It does not cover the headers or the signatures.
 
 1. Check the answers against the form. Refuse a number when the text that the
    payload would hold does not have the exact value that the signer typed.
-2. Check that the file will not be larger than 2 MiB. Then upload the attached files
-   and calculate the SHA-512 hash of each one.
+2. Check that the file will not be larger than 16 MiB, or than a lower limit of the
+   server. Then upload the attached files and calculate the SHA-512 hash of each one.
 3. Build the payload and write it one time as bytes.
 4. Give the bytes and the key pair to the signing function. That function makes
    both headers and both signatures. It never returns one signature alone.

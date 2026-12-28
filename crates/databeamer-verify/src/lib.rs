@@ -47,8 +47,8 @@ use signature::{
     ml_dsa_65_is_valid,
 };
 
-/// The largest file that the format allows, in bytes: 2 MiB.
-pub const MAX_FILE_BYTES: usize = 2 * 1024 * 1024;
+/// The largest file that the format allows, in bytes: 16 MiB.
+pub const MAX_FILE_BYTES: usize = 16 * 1024 * 1024;
 
 /// The result of a check.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -169,7 +169,7 @@ fn not_valid(step: u8, reason: impl Into<String>) -> Stop {
 fn check(file: &[u8]) -> Result<Submission, Stop> {
     // Step 1: the file.
     if file.len() > MAX_FILE_BYTES {
-        return Err(not_valid(1, "the file has more than 2 MiB"));
+        return Err(not_valid(1, "the file has more than 16 MiB"));
     }
     let file = json::parse(file).map_err(|reason| not_valid(1, reason))?;
     let file = file
