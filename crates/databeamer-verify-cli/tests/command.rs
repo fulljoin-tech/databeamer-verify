@@ -98,6 +98,14 @@ fn a_wrong_command_is_not_a_result() {
     );
 }
 
+#[test]
+fn an_argument_cannot_control_the_terminal() {
+    let (status, _, error) = run(&[Path::new("--x\u{1b}[2J")]);
+    assert_eq!(status, 3);
+    assert!(error.contains("--x\\u{1b}[2J"), "{error}");
+    assert!(!error.contains('\u{1b}'), "{error}");
+}
+
 /// The status 0 must always mean that the file is valid.
 #[test]
 fn an_option_next_to_a_file_does_not_hide_the_result() {

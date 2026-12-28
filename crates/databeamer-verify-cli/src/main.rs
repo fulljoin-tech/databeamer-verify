@@ -2,23 +2,16 @@
 
 mod report;
 
-use std::ffi::OsString;
 use std::fs::File;
 use std::io::{self, Read, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use clap::{Parser, error::ErrorKind};
 use databeamer_verify::{FileDigest, FileHasher, MAX_FILE_BYTES, Outcome, escape, verify};
 use report::{GivenFile, Report};
 
-const HELP: &str = "\
-Checks a signed submission of Databeamer. It uses no connection.
-
-Usage: databeamer-verify [--] <FILE> [ATTACHED FILE]...
-
-  <FILE>           The signed submission (.json)
-  [ATTACHED FILE]  A file to compare with the attached files of the submission
-
+const EXIT_STATUS: &str = "\
 Exit status:
   0  The file is valid
   1  The file is not valid
@@ -26,61 +19,57 @@ Exit status:
   3  The command is wrong, or a file cannot be read
 
 An attached file that does not agree is in the report. It does not change the
-exit status.
-";
+exit status.";
+
+/// Checks a signed submission of Databeamer. It uses no connection.
+#[derive(Parser)]
+#[command(name = "databeamer-verify", version, after_help = EXIT_STATUS)]
+struct Arguments {
+    /// The signed submission (.json)
+    #[arg(value_name = "FILE")]
+    file: PathBuf,
+
+    /// A file to compare with the attached files of the submission
+    #[arg(value_name = "ATTACHED FILE")]
+    attached: Vec<PathBuf>,
+}
 
 const NOT_VALID: u8 = 1;
 const NOT_SUPPORTED: u8 = 2;
 const FAILED: u8 = 3;
 
 fn main() -> ExitCode {
-    let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
-
-    // The status 0 says that a file is valid. So these options work only alone:
-    // next to a file they would hide the result.
-    if let [only] = arguments.as_slice() {
-        match only.to_str() {
-            Some("-h" | "--help") => return print(HELP, 0),
-            Some("-V" | "--version") => {
-                return print(
-                    concat!("databeamer-verify ", env!("CARGO_PKG_VERSION"), "\n"),
-                    0,
-                );
-            }
-            _ => {}
-        }
-    }
-
-    let paths = match paths(arguments) {
-        Ok(paths) => paths,
-        Err(reason) => return fail(&reason),
+    let Arguments { file, attached } = match Arguments::try_parse() {
+        Ok(arguments) => arguments,
+        Err(error) => return stop(&error),
     };
-    let Some((file, attached)) = paths.split_first() else {
-        return fail("give the file to check. See --help");
-    };
-    match run(file, attached) {
+    match run(&file, &attached) {
         Ok((text, status)) => print(&text, status),
         Err(reason) => fail(&reason),
     }
 }
 
-/// Reads the arguments as paths. After `--`, a path can start with a hyphen.
-fn paths(arguments: Vec<OsString>) -> Result<Vec<PathBuf>, String> {
-    let mut paths = Vec::new();
-    let mut only_paths = false;
-    for argument in arguments {
-        if !only_paths && argument == "--" {
-            only_paths = true;
-        } else if !only_paths && argument.as_encoded_bytes().starts_with(b"-") {
-            let name = escape(&argument.to_string_lossy());
-            return Err(format!(
-                "cannot use {name} here. Write -- before a file with this name"
-            ));
+/// Handles a command that gives no file to check: a request for help or for the
+/// version, or a wrong command.
+fn stop(error: &clap::Error) -> ExitCode {
+    let text = error.render().to_string();
+    if matches!(
+        error.kind(),
+        ErrorKind::DisplayHelp | ErrorKind::DisplayVersion
+    ) {
+        // The status 0 says that a file is valid. So these options work only
+        // alone: next to a file they would hide the result.
+        return if std::env::args_os().len() == 2 {
+            print(&text, 0)
         } else {
-            paths.push(argument.into());
-        }
+            fail("use the options for help and version alone, without a file")
+        };
     }
-    Ok(paths)
+
+    // The status of clap for a wrong command is 2, which has another meaning
+    // here. Its text can contain an argument, so it needs the escape.
+    let reason = text.strip_prefix("error: ").unwrap_or(&text);
+    fail(&escape(reason.trim_end()))
 }
 
 /// Checks the file. Returns the report and the exit status.
