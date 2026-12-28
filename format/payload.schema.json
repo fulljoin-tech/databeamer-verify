@@ -58,11 +58,11 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "versionId",
         "definition"
       ],
       "properties": {
         "versionId": {
+          "description": "Absent when the form was supplied with the submission.",
           "$ref": "#/$defs/uuid"
         },
         "definition": {

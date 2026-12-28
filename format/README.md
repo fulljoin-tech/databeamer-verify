@@ -127,8 +127,17 @@ The signature does not cover other text on the page, for example the deadline.
 
 ### `form`
 
-`versionId` is the ID of the form version (UUID in lowercase). `definition` is
-the complete form. The verifier uses these members of the definition:
+| Member | Necessary | Content |
+| --- | --- | --- |
+| `versionId` | No | ID of the form version of the request (UUID in lowercase) |
+| `definition` | Yes | The complete form |
+
+`versionId` is absent only when the request has no form of its own. The client of
+the signer then supplied the definition with the submission. A verifier cannot
+check the reason, so it accepts a payload with and without it, and the report shows
+which one it is. All other rules stay the same.
+
+The verifier uses these members of the definition:
 
 | Member | Type | When it is absent |
 | --- | --- | --- |
@@ -335,6 +344,7 @@ The report must also state what the file does not prove.
 | Request | "Stated in the file, not checked", with the title, the message and who asked. A fact that is absent shows as "not in the file" |
 | Time of signing | "Clock of the signer, not checked" |
 | Form | The label, the description, the placeholder and each statement, "as the program of the signer wrote them, not compared with Databeamer" |
+| Origin of the form | "Stated in the file, not checked", with `versionId`. When it is absent: "The file says that this form was supplied with the submission" |
 | Typed name | "Typed by the signer, not checked", and if there is a drawing |
 | Answers | The value, with the label of the option for a selection. "No answer", with a warning when the field is `required`. "The limits of the form were not checked" |
 | Hidden fields | "Not shown to the signer", at each such field |
@@ -354,7 +364,10 @@ A reader in Databeamer has the record of the server. The client compares it with
 the payload, and shows the signature as not valid when one of these differs:
 
 - the commitment and both public keys;
-- `request.id`, `form.versionId` and the definition of that form version;
+- `request.id`;
+- `form.versionId`, also when only the payload or only the record has a form
+  version;
+- the definition of that form version, when there is one;
 - the kind of signer, with the account ID or the mailbox;
 - the set of attached files.
 
