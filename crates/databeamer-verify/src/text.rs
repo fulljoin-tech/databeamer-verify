@@ -97,13 +97,12 @@ pub(crate) fn is_uuid(text: &str) -> bool {
         })
 }
 
-/// Tells if a text is a ULID: 128 bits in the base 32 of Crockford.
-pub(crate) fn is_ulid(text: &str) -> bool {
-    text.len() == 26
-        && text.starts_with(|first: char| matches!(first, '0'..='7'))
-        && text.bytes().all(|byte| {
-            matches!(byte, b'0'..=b'9' | b'A'..=b'H' | b'J' | b'K' | b'M' | b'N' | b'P'..=b'T' | b'V'..=b'Z')
-        })
+/// Tells if a text is a file ID: 128 bits in lowercase hexadecimal text.
+pub(crate) fn is_file_id(text: &str) -> bool {
+    text.len() == 32
+        && text
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 /// Tells if a text is a date that exists, as `YYYY-MM-DD`.
@@ -262,18 +261,16 @@ mod tests {
             assert!(!is_uuid(text), "{text}");
         }
 
-        assert!(is_ulid("01KDJ4Q6Z8W3T5V7X9YABCDEFG"));
+        assert!(is_file_id("019b64c1b5d47e0a9c3f2d6e8a1b4c7d"));
         for text in [
-            "81KDJ4Q6Z8W3T5V7X9YABCDEFG",
-            "01KDJ4Q6Z8W3T5V7X9YABCDEFI",
-            "01KDJ4Q6Z8W3T5V7X9YABCDEFL",
-            "01KDJ4Q6Z8W3T5V7X9YABCDEFO",
-            "01KDJ4Q6Z8W3T5V7X9YABCDEFU",
-            "01kdj4q6z8w3t5v7x9yabcdefg",
-            "01KDJ4Q6Z8W3T5V7X9YABCDEF",
+            "019B64C1B5D47E0A9C3F2D6E8A1B4C7D",
+            "019b64c1b5d47e0a9c3f2d6e8a1b4c7g",
+            "019b64c1b5d47e0a9c3f2d6e8a1b4c7",
+            "019b64c1b5d47e0a9c3f2d6e8a1b4c7d0",
+            "3f0c1c9e-5a5b-4f0e-9d57-0a4f6a1b",
             "",
         ] {
-            assert!(!is_ulid(text), "{text}");
+            assert!(!is_file_id(text), "{text}");
         }
     }
 }

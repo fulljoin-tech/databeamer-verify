@@ -10,7 +10,7 @@ use crate::form::{Choice, Definition, Field, FieldType};
 use crate::json::Value;
 use crate::members::{Broken, Members, filled, text_with};
 use crate::signature::base64url_array;
-use crate::text::{has_visible_character, is_date, is_date_time, is_ulid};
+use crate::text::{has_visible_character, is_date, is_date_time, is_file_id};
 
 const PNG_PREFIX: &str = "data:image/png;base64,";
 const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
@@ -54,7 +54,7 @@ pub enum Answer {
 /// What the file says about an attached file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AttachedFile {
-    /// The ID of the file in Databeamer (a ULID).
+    /// The ID of the file in Databeamer, as hexadecimal text.
     pub file_id: String,
     /// The name that the client showed.
     pub name: String,
@@ -195,7 +195,7 @@ fn read_answer(field: &Field, value: &Value) -> Option<Answer> {
 fn read_file(value: &Value) -> Result<AttachedFile, Broken> {
     let file = Members::of(value, "a file")?.only(&["fileId", "name", "size", "sha512"])?;
     Ok(AttachedFile {
-        file_id: file.necessary("fileId", text_with(is_ulid))?,
+        file_id: file.necessary("fileId", text_with(is_file_id))?,
         name: file.necessary("name", filled)?,
         size: file.necessary("size", Value::as_whole)?,
         sha512: file.necessary("sha512", |hash| base64url_array(hash.as_text()?))?,

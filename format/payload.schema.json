@@ -235,9 +235,9 @@
       ],
       "properties": {
         "fileId": {
-          "description": "A ULID.",
+          "description": "128 bits as lowercase hexadecimal text.",
           "type": "string",
-          "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+          "pattern": "^[0-9a-f]{32}$"
         },
         "name": {
           "$ref": "#/$defs/text"

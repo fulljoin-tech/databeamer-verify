@@ -219,8 +219,8 @@ because the signer did not see a time zone. The digits are ASCII digits, the dat
 exists in the Gregorian calendar from year 0001 to 9999, and the time is from
 `00:00` to `23:59`.
 
-**Files.** `fileId` is a ULID in uppercase. `name` is the name that the client
-showed, and it is not empty.
+**Files.** `fileId` is 128 bits as 32 lowercase hexadecimal characters. `name` is
+the name that the client showed, and it is not empty.
 `size` is the number of bytes, from 0 to 2^53 - 1, and `sha512` is the SHA-512 hash
 in base64url, both before encryption. A file ID is in one entry only.
 
@@ -440,7 +440,7 @@ a part of its payload, with line breaks for the reader:
       "field": "f5",
       "hidden": false,
       "value": {
-        "fileId": "01KDJ4Q6Z8W3T5V7X9YABCDEFG",
+        "fileId": "019b64c1b5d47e0a9c3f2d6e8a1b4c7d",
         "name": "receipt.txt",
         "size": 42,
         "sha512": "…"
@@ -456,8 +456,8 @@ a part of its payload, with line breaks for the reader:
 The commitment of the example is:
 
 ```text
-4e917f75dd4f91d49f76b9d402f9acbae74f90411c9b5ab71bc32d097cbddfb4
-bbd719fc9c12e8e19f65cfd78375e7bc86124cc7e853e18904ced25f82cfe299
+34a4cbb8963bffd25dfd45297879da64a0ef94fe2e8566c8c63507f1ad2394ea
+56e32e4c6891a70a4f25775d988b4e99900b4e1605a56c69d471d8a4d458f042
 ```
 
 The example uses public test values. Never use them for a real signature. The seed
