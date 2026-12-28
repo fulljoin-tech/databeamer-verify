@@ -1,0 +1,198 @@
+name: Release
+
+# A tag makes a draft release. A pull request that can change a program runs the
+# same build, without the last job.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .gitattributes
+      - about.*
+      - Cargo.*
+      - crates/**
+      - format/example*
+      - rust-toolchain.toml
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    # Also on Windows. This shell stops at the first error, also in a pipe.
+    shell: bash
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    strategy:
+      matrix:
+        # Each program runs on the system that it is for, so the tests can use it.
+        include:
+          - target: x86_64-unknown-linux-musl
+            runner: ubuntu-24.04
+          - target: aarch64-unknown-linux-musl
+            runner: ubuntu-24.04-arm
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
+          - target: aarch64-apple-darwin
+            runner: macos-15
+          - target: x86_64-pc-windows-msvc
+            runner: windows-2025
+            # The program then needs no Visual C++ package on the computer.
+            rustflags: -C target-feature=+crt-static
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      TARGET: ${{ matrix.target }}
+      RUSTFLAGS: ${{ matrix.rustflags }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # rustup reads the version from rust-toolchain.toml.
+      - run: rustup toolchain install && rustup target add "$TARGET"
+      - run: cargo test --locked --target "$TARGET"
+      - run: cargo build --locked --release --package databeamer-verify-cli --target "$TARGET"
+      - name: Test the program of the release
+        run: |
+          program="target/$TARGET/release/databeamer-verify"
+          "$program" format/example.json format/example-receipt.txt
+
+          # One character more in the signed content. The program must refuse it.
+          sed 's/"payload": *"\(.\{100\}\)./&A/' format/example.json > changed.json
+          if cmp --silent format/example.json changed.json; then exit 1; fi
+          status=0
+          "$program" changed.json || status=$?
+          test "$status" -eq 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: program-${{ matrix.target }}
+          path: |
+            target/${{ matrix.target }}/release/databeamer-verify
+            target/${{ matrix.target }}/release/databeamer-verify.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  package:
+    name: Package
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: program-*
+          path: programs
+      - name: Read the version of the program
+        id: version
+        run: |
+          version=$(cargo metadata --locked --no-deps --format-version 1 |
+            jq --raw-output '.packages[] | select(.name == "databeamer-verify-cli") | .version')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Install cargo-about
+        env:
+          URL: https://github.com/EmbarkStudios/cargo-about/releases/download/0.9.3/cargo-about-0.9.3-x86_64-unknown-linux-musl.tar.gz
+          SHA256: 3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4
+        run: |
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/about.tar.gz" "$URL"
+          echo "$SHA256  $RUNNER_TEMP/about.tar.gz" | sha256sum --check
+          mkdir "$RUNNER_TEMP/about"
+          tar --extract --gzip --file "$RUNNER_TEMP/about.tar.gz" --directory "$RUNNER_TEMP/about" --strip-components 1
+          echo "$RUNNER_TEMP/about" >> "$GITHUB_PATH"
+      - name: Write the licence texts of the libraries
+        run: >-
+          cargo-about generate --locked --fail
+          --manifest-path crates/databeamer-verify-cli/Cargo.toml
+          --output-file THIRD-PARTY-LICENSES.txt about.hbs
+      - name: Make the archives
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir archives
+          for program in programs/program-*/databeamer-verify*; do
+            target=$(basename "$(dirname "$program")")
+            name="databeamer-verify-$VERSION-${target#program-}"
+            mkdir "$name"
+            cp "$program" LICENSE README.md THIRD-PARTY-LICENSES.txt format/example.json format/example-receipt.txt "$name"
+
+            if [[ $program == *.exe ]]; then
+              zip --quiet --recurse-paths "archives/$name.zip" "$name"
+            else
+              # An artifact does not keep the permission to run a file.
+              chmod +x "$name/databeamer-verify"
+              tar --create --gzip --owner 0 --group 0 --file "archives/$name.tar.gz" "$name"
+            fi
+          done
+
+          # Use one archive as a person does.
+          name="databeamer-verify-$VERSION-x86_64-unknown-linux-musl"
+          tar --extract --gzip --file "archives/$name.tar.gz" --directory "$RUNNER_TEMP"
+          (cd "$RUNNER_TEMP/$name" && ./databeamer-verify example.json example-receipt.txt)
+
+          cd archives
+          test "$(find . -type f | wc -l)" -eq 5
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archives
+          path: archives
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    name: Draft release
+    if: github.event_name == 'push'
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # This job runs no code of the repository, because it can write.
+    permissions:
+      attestations: write
+      contents: write
+      id-token: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+      VERSION: ${{ needs.package.outputs.version }}
+    steps:
+      - name: Check the tag
+        run: |
+          if [[ $TAG != "v$VERSION" ]]; then
+            echo "::error::The tag is $TAG, and the version of the program is $VERSION."
+            exit 1
+          fi
+          # "behind" and "identical" mean that main has this commit.
+          status=$(gh api "repos/$GH_REPO/compare/main...$GITHUB_SHA" --jq .status)
+          if [[ $status != behind && $status != identical ]]; then
+            echo "::error::The commit of the tag is not on main."
+            exit 1
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archives
+          path: archives
+      - name: Prove the origin of the archives
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: archives/databeamer-verify-*
+      - name: Make the draft release
+        run: gh release create "$TAG" --draft --verify-tag --generate-notes --title "$TAG" archives/*
