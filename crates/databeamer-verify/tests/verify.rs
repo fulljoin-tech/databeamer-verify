@@ -142,8 +142,8 @@ fn the_example_is_valid() {
     let commitment = format!("{:02x?}", submission.commitment).replace(['[', ']', ',', ' '], "");
     assert_eq!(
         commitment,
-        "4e917f75dd4f91d49f76b9d402f9acbae74f90411c9b5ab71bc32d097cbddfb4\
-         bbd719fc9c12e8e19f65cfd78375e7bc86124cc7e853e18904ced25f82cfe299"
+        "34a4cbb8963bffd25dfd45297879da64a0ef94fe2e8566c8c63507f1ad2394ea\
+         56e32e4c6891a70a4f25775d988b4e99900b4e1605a56c69d471d8a4d458f042"
     );
     assert_eq!(submission.request.title, "Declaration of travel costs");
     assert_eq!(
@@ -664,7 +664,7 @@ fn each_type_has_its_own_values() {
         ),
         (
             json!({ "type": "file" }),
-            vec![file("fileId", json!("01KDJ4Q6Z8W3T5V7X9YABCDEFH"))],
+            vec![file("fileId", json!("019b64c1b5d47e0a9c3f2d6e8a1b4c7e"))],
             vec![
                 file("fileId", json!("x")),
                 file("extra", json!(1)),

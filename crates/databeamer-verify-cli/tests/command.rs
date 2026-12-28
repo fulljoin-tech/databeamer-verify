@@ -40,7 +40,7 @@ fn reports_a_valid_file() {
     assert_eq!(status, 0, "{report}");
     for line in [
         "Result: VALID",
-        "  4e917f75dd4f91d49f76b9d402f9acbae74f90411c9b5ab71bc32d097cbddfb4bbd719fc9c12e8e19f65cfd78375e7bc86124cc7e853e18904ced25f82cfe299",
+        "  34a4cbb8963bffd25dfd45297879da64a0ef94fe2e8566c8c63507f1ad2394ea56e32e4c6891a70a4f25775d988b4e99900b4e1605a56c69d471d8a4d458f042",
         "Signer (stated in the file, not checked)",
         "  Person with a link that was sent to: robin@example.com",
         "  2026-12-28 00:00:00 UTC",
