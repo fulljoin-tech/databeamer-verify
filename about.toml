@@ -1,0 +1,12 @@
+# Settings of cargo-about, which writes the licence texts that a release needs.
+# `deny.toml` has the same list of licences.
+accepted = ["Apache-2.0", "BSD-3-Clause", "MIT", "Unicode-3.0"]
+targets = [
+    "aarch64-apple-darwin",
+    "aarch64-unknown-linux-musl",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-musl",
+]
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
