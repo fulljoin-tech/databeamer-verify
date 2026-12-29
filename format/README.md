@@ -84,13 +84,16 @@ programs can never read two different contents from one file.
 
 base64url text has no padding, no other characters, and zero in its unused bits.
 The step that reads a text checks this: step 1 for `payload`, step 6 for the keys
-and the signatures, step 8 for `nonce`, and step 9 for the hash of a file.
+and the signatures, step 8 for `nonce`, and step 9 for the hash of a file. An
+empty text is the base64url of no bytes. So an empty `payload` fails at step 2,
+because a payload of zero bytes holds no JSON value.
 
-An object has only the members that this text names. The definition of the form is
-the one exception. This is not a rule for JSON: steps 1 and 2 of the check accept
-an unknown member, and steps 4 and 8 refuse it. So a file of a later `version` or
-level shows as "not supported" and not as "not valid". Each later `version` and
-level keeps the rules for JSON and the size limit.
+An object has only the members that this text names. The definition of the form,
+its fields and the options of a field are the only exceptions. This is not a rule
+for JSON: steps 1 and 2 of the check accept an unknown member, and steps 4 and 8
+refuse it. So a file of a later `version` or level shows as "not supported" and not
+as "not valid". Each later `version` and level keeps the rules for JSON and the size
+limit.
 
 ## The payload
 
@@ -161,7 +164,7 @@ Each field has these members:
 | `hidden` | A boolean | `false` |
 | `timePicker`, for `datetime` | A boolean | `false` |
 | `selectType`, for `select` | `single` or `multiple` | `single` |
-| `options`, for `select` | A list of `{ "value", "label" }`, both strings | Not valid |
+| `options`, for `select` | A list of `{ "value", "label" }`, both strings. The list can be empty | Not valid |
 | `statement`, for `signature` | A string that is not empty | Not valid |
 
 A member of this table has its type in each field, also in a field where it has no
@@ -172,10 +175,22 @@ effect. The form obeys these rules too:
   `value`.
 - No signature field is hidden.
 
-These members are known and have no effect on the check: `id`, `version`, `name`,
+The client shows each `label`, `placeholder`, `description` and `statement` of a
+field that is not hidden, also when the field has an answer. An input that hides its
+placeholder is not sufficient: the client then shows that text beside the input. A
+member that has no effect in the type of its field, for example `statement` in a
+`text` field, is not such a text. An option whose `label` has no visible character
+shows its `value`.
+
+Some members are known and have no effect on the check: `version`, `name`,
 `defaultValue`, `min`, `max`, `step`, `slider`, `range`, `mustBeTrue`,
-`defaultToday`, `acceptedTypes` and `allowDrawn`. The definition can have other
-members. The verifier does not refuse them, and the report shows their names.
+`defaultToday`, `acceptedTypes`, `allowDrawn` and the `id` of the definition. They
+are known in the definition and in each field, but not in an option. An option has
+only `value` and `label` as known members.
+
+The definition, a field and an option can have other members. The verifier does not
+refuse them, and the report shows their names. No form shows the `name` of a field,
+so a client never shows it as a question.
 
 ### `answers`
 
@@ -384,12 +399,26 @@ the payload, and shows the signature as not valid when one of these differs:
 - the kind of signer, with the account ID or the mailbox;
 - the set of attached files.
 
+`request.id` must also be the ID of the request that the reader opened. When the
+client loaded two submissions with the same commitment, it shows each of them as
+not valid.
+
 The client compares the parsed values of the definition, and the order of the
-members has no effect. For a signer with an account, the client also compares the
-keys with the record of the device. A difference there is a warning.
+members has no effect.
+
+For a signer with an account, the client also compares the keys with the record of
+the device. A difference there is a warning, because the signer can have made new
+keys. The account of the reader is the exception. The device has the keys of that
+account itself, so with other keys the signature shows as not valid. This includes a
+signature that the reader made before they got new keys. The evidence file of that
+signature stays valid. When the device has no record of the account, the client
+says so.
 
 The title, the message and the names in `request` can change after the signature.
-So a difference there is not a failure, and the client shows the signed text.
+So a difference there is not a failure. The client shows the signed text, and it
+gives a warning when the title or the message is not the current one. For a
+signer with an account, it also gives a warning when the request has a message and
+the payload has none.
 
 ## The level `advanced`
 

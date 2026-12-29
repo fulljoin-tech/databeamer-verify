@@ -9,7 +9,7 @@
     "payload": {
       "description": "The payload bytes, base64url without padding.",
       "type": "string",
-      "pattern": "^[A-Za-z0-9_-]+$"
+      "pattern": "^(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-]{4}|[A-Za-z0-9_-]{2}[AEIMQUYcgkosw048]|[A-Za-z0-9_-][AQgw])$"
     },
     "signatures": {
       "description": "One signature of each kind, in either order.",

@@ -266,6 +266,10 @@ fn step_1_checks_the_file() {
     not_valid(&verify_value(&file), 1);
     file["payload"] = json!(1);
     not_valid(&verify_value(&file), 1);
+
+    // An empty text is base64url, so the next step refuses it.
+    file["payload"] = json!("");
+    not_valid(&verify_value(&file), 2);
 }
 
 #[test]
@@ -758,6 +762,33 @@ fn unknown_members_of_the_form_are_reported() {
         submission.unknown_form_members,
         ["icon", "theme", "tooltip"]
     );
+}
+
+/// The names without an effect are known in the definition and in a field. An
+/// option has only `value` and `label`.
+#[test]
+fn a_known_name_is_not_known_in_an_option() {
+    let submission = valid(verify_with(|payload| {
+        payload["form"]["definition"]["min"] = json!(0);
+        field(payload, 0)["version"] = json!(2);
+        field(payload, 3)["options"] = json!([{ "value": "a", "label": "A", "id": "x" }]);
+    }));
+    assert_eq!(submission.unknown_form_members, ["id"]);
+}
+
+#[test]
+fn a_selection_without_options_has_no_answer() {
+    let kind = json!({ "type": "select", "options": [] });
+    let with_answer = |answer: Value| verify_with(|payload| set_type(payload, 3, &kind, answer));
+
+    not_valid(&with_answer(json!("a")), 9);
+    valid(verify_with(|payload| {
+        set_type(payload, 3, &kind, Value::Null);
+        payload["answers"][3]
+            .as_object_mut()
+            .unwrap()
+            .remove("value");
+    }));
 }
 
 /// A client does not show these members, so nobody may read them as signed text.
